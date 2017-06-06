@@ -13,45 +13,108 @@ provider "jenkins" {
  * The first JenkinsCI Job.
  */ 
 resource "jenkins_job" "first" {
-	name 				  			= "First"
-	description			  			= "My first job description"
-	display_name					= "This is the First project display name"
-	disabled						= true		
-	build_discard_policy  			= {
-		days_to_keep_builds 		= 1
-		max_n_of_builds_to_keep 	= 2
-		days_to_keep_artifacts 		= 3
-		max_n_of_artifacts_to_keep 	= 4
-	}	
-	disallow_concurrent_builds		= true
-	github_project 					= {
-		project_url					= "https://github.com/dihedron/libjpp"
-		display_name				= "A library to emulate Java in C++" 
+	name 				  			   = "First"
+	display_name					   = "The First Project Display Name"
+	description			  			   = "The first job is created from an inline (HEREDOC) template"
+	disabled						   = true
+	parameters  					   = {
+		KeepDependencies 			   = true,
+		GitLabConnection			   = "http://gitlab.example.com/my-first-project/project.git",
+		TriggerOnPush				   = true,
+		TriggerOnMergeRequest		   = true,
+		TriggerOpenMergeRequestOnPush  = "never",
+		TriggerOnNoteRequest           = true,
+		NoteRegex                      = "Jenkins please retry a build",
+		CISkip                         = true,
+		SkipWorkInProgressMergeRequest = true,
+		SetBuildDescription            = true,
+		BranchFilterType               = "All",
+		SecretToken                    = "{ENCRYPTED_SECRET}",
+		UserRemoteConfig			   = "https://gitlab.example.com/confmgmt/user-web.git",
+		BranchSpec                     = "*/master",
+		GenerateSubmoduleConfiguration = false,
 	}
-	throttle_builds					= {
-		rate						= 2
-		period						= "day"
-	}
-	build_after						= {
-		projects					= "pipeline-archetype"
-		threshold					= "success"
-	}
-	periodic_build_schedule			= <<EOF
-# every fifteen minutes (perhaps at :07, :22, :37, :52)
-H/15 * * * *
-# every ten minutes in the first half of every hour (three times, perhaps at :04, :14, :24)
-H(0-29)/10 * * * *
+	template						   = <<EOF
+<flow-definition plugin="workflow-job@2.10">
+  <actions/>
+  <description>{{ .Description }}</description>
+  {{- with .Parameters }}
+  <keepDependencies>{{ .KeepDependencies }}</keepDependencies>
+  <properties>
+    <com.dabsquared.gitlabjenkins.connection.GitLabConnectionProperty plugin="gitlab-plugin@1.4.5">
+      <gitLabConnection>{{ .GitLabConnection }}</gitLabConnection>
+    </com.dabsquared.gitlabjenkins.connection.GitLabConnectionProperty>
+    <org.jenkinsci.plugins.workflow.job.properties.PipelineTriggersJobProperty>
+      <triggers>
+        <com.dabsquared.gitlabjenkins.GitLabPushTrigger plugin="gitlab-plugin@1.4.5">
+          <spec></spec>
+          <triggerOnPush>{{ .TriggerOnPush }}</triggerOnPush>
+          <triggerOnMergeRequest>{{ .TriggerOnMergeRequest }}</triggerOnMergeRequest>
+          <triggerOpenMergeRequestOnPush>{{ .TriggerOpenMergeRequestOnPush }}</triggerOpenMergeRequestOnPush>
+          <triggerOnNoteRequest>{{ .TriggerOnNoteRequest }}</triggerOnNoteRequest>
+          <noteRegex>{{ .NoteRegex }}</noteRegex>
+          <ciSkip>{{ .CISkip }}</ciSkip>
+          <skipWorkInProgressMergeRequest>{{ .SkipWorkInProgressMergeRequest }}</skipWorkInProgressMergeRequest>
+          <setBuildDescription>{{ .SetBuildDescription }}</setBuildDescription>
+          <branchFilterType>{{ .BranchFilterType }}</branchFilterType>
+          <includeBranchesSpec></includeBranchesSpec>
+          <excludeBranchesSpec></excludeBranchesSpec>
+          <targetBranchRegex></targetBranchRegex>
+          <secretToken>{{ .SecretToken }}</secretToken>
+        </com.dabsquared.gitlabjenkins.GitLabPushTrigger>
+      </triggers>
+    </org.jenkinsci.plugins.workflow.job.properties.PipelineTriggersJobProperty>
+  </properties>
+  <definition class="org.jenkinsci.plugins.workflow.cps.CpsScmFlowDefinition" plugin="workflow-cps@2.30">
+    <scm class="hudson.plugins.git.GitSCM" plugin="git@3.3.0">
+      <configVersion>2</configVersion>
+      <userRemoteConfigs>
+        <hudson.plugins.git.UserRemoteConfig>
+          <url>{{ .UserRemoteConfig }}</url>
+        </hudson.plugins.git.UserRemoteConfig>
+      </userRemoteConfigs>
+      <branches>
+        <hudson.plugins.git.BranchSpec>
+          <name>{{ .BranchSpec }}</name>
+        </hudson.plugins.git.BranchSpec>
+      </branches>
+      <doGenerateSubmoduleConfigurations>{{ .GenerateSubmoduleConfiguration }}</doGenerateSubmoduleConfigurations>
+      <submoduleCfg class="list"/>
+      <extensions/>
+    </scm>
+    <scriptPath>Jenkinsfile</scriptPath>
+    <lightweight>true</lightweight>
+  </definition>
+  <triggers/>
+  {{- end }}
+</flow-definition>	
 EOF
-	github_hook_trigger				= true
-	scm_poll_trigger				= {
-		schedule					= <<EOF
-# once every two hours at 45 minutes past the hour starting at 9:45 AM and finishing at 3:45 PM every weekday.
-H 9-16/2 * * 1-5
-# once in every two hours slot between 9 AM and 5 PM every weekday (perhaps at 10:38 AM, 12:38 PM, 2:38 PM, 4:38 PM)
-H H(9-16)/2 * * 1-5
-EOF
-		ignore_postcommit_hooks		= true
+}
+
+/*
+ * The second JenkinsCI Job.
+ */ 
+resource "jenkins_job" "second" {
+	name 				  			   = "Second"
+	display_name					   = "The Second Project Display Name"
+	description			  			   = "The second job is created from a file on disk"
+	disabled						   = true
+	parameters  					   = {
+		KeepDependencies 			   = true,
+		GitLabConnection			   = "http://gitlab.example.com/my-second-project/project.git",
+		TriggerOnPush				   = true,
+		TriggerOnMergeRequest		   = true,
+		TriggerOpenMergeRequestOnPush  = "never",
+		TriggerOnNoteRequest           = true,
+		NoteRegex                      = "Jenkins please retry a build",
+		CISkip                         = true,
+		SkipWorkInProgressMergeRequest = true,
+		SetBuildDescription            = true,
+		BranchFilterType               = "All",
+		SecretToken                    = "{ENCRYPTED_SECRET}",
+		UserRemoteConfig			   = "https://gitlab.example.com/confmgmt/user-web.git",
+		BranchSpec                     = "*/master",
+		GenerateSubmoduleConfiguration = false,
 	}
-	quiet_period					= 10
-	remote_trigger_token			= "ABCDEFGHJIKLMNOPQRSTUVWXYZ"
+	template						   = "file://./job_template.xml"
 }
